@@ -208,3 +208,6 @@ alias codex2="codex --yolo"
 alias codex3="codex --yolo resume --last"
 
 
+
+# claude 실행 시 Remote Control 자동 활성화
+alias claude='claude --remote-control'

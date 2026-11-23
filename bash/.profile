@@ -25,3 +25,9 @@ fi
 if [ -d "$HOME/.local/bin" ] ; then
     PATH="$HOME/.local/bin:$PATH"
 fi
+
+# Android SDK 및 사용자 상태의 정리된 경로
+export ANDROID_HOME="/home/son/prj/Android/Sdk"
+export ANDROID_SDK_ROOT="$ANDROID_HOME"
+export ANDROID_USER_HOME="/home/son/prj/Android/user-home"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
