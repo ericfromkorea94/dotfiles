@@ -200,6 +200,6 @@ alias hermes2="hermes --yolo"
 
 #codex alias
 alias codex2="codex --yolo"
-
+alias codex3="codex --yolo resume --last"
 
 
