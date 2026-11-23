@@ -2,6 +2,9 @@
 # see /usr/share/doc/bash/examples/startup-files (in the package bash-doc)
 # for examples
 
+# 비대화형 셸(ssh host cmd, 스크립트)에서도 ~/.local/bin(ffmpeg 등)을 찾도록 가드보다 먼저 둔다
+case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH";; esac
+
 # If not running interactively, don't do anything
 case $- in
     *i*) ;;
@@ -146,6 +149,8 @@ alias claude2='claude --dangerously-skip-permissions'
 alias claude3='claude --dangerously-skip-permissions --continue'
 alias cluade2='claude --dangerously-skip-permissions'
 alias cluade3='claude --dangerously-skip-permissions --continue'
+#claude code soln-dee
+alias claude4='CLAUDE_CONFIG_DIR=~/.claude-soln-dee claude --dangerously-skip-permissions'
 
 # bun
 export BUN_INSTALL="$HOME/.bun"

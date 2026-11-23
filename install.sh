@@ -103,7 +103,8 @@ for f in .bashrc .profile .bash_logout; do
         mv ~/"$f" ~/"$f.bak"
     fi
 done
-
+#config 
+mkdir -p ~/.config
 # 각 패키지 디렉터리의 파일을 $HOME에 심볼릭 링크로 연결한다. --restow는 기존 링크를 지우고 다시 만든다.
 stow --dir="$repo_dir" --target="$HOME" --restow bash git nvim tmux vim
 
