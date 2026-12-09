@@ -5,6 +5,9 @@ setopt ERR_EXIT NO_UNSET PIPE_FAIL
 # Linux에서 전달된 C.UTF-8은 macOS에 없으므로 설치 도구의 로케일을 통일한다.
 export LANG=en_US.UTF-8
 export LC_ALL=en_US.UTF-8
+# 설치 도구의 확인 질문을 묻지 않고 각 도구의 기본(추천) 값으로 진행한다.
+# Homebrew는 진행(y), Codex는 기본값 N(설치 직후 실행·기존 설치 제거 안 함)을 사용한다.
+export NONINTERACTIVE=1 CODEX_NON_INTERACTIVE=1 HOMEBREW_NO_ENV_HINTS=1
 
 repo_dir=${0:A:h}
 python_versions=(3.10 3.12 3.13)
@@ -33,16 +36,38 @@ case $(uname -m) in
     *) echo '지원하지 않는 CPU입니다.' >&2; exit 1 ;;
 esac
 
-# 컴파일러 설치는 macOS 설치 창에서 완료한 뒤 스크립트를 다시 실행한다.
+# NONINTERACTIVE 모드의 Homebrew는 sudo -n을 사용하므로 필요한 경우에만 암호를 한 번 받아 둔다.
+if ! xcode-select -p >/dev/null 2>&1 || { [[ ! -x $brew_bin ]] && ! command -v brew >/dev/null 2>&1; }; then
+    sudo -v
+    # 설치가 길어져도 sudo 인증이 만료되지 않게 갱신한다.
+    while true; do sudo -n true; sleep 50; kill -0 $$ 2>/dev/null || exit; done 2>/dev/null &
+    sudo_keepalive_pid=$!
+fi
+
+# Command Line Tools는 설치 창 없이 softwareupdate로 설치한다(Homebrew 설치 스크립트와 같은 방식).
 if ! xcode-select -p >/dev/null 2>&1; then
-    xcode-select --install
-    echo 'Command Line Tools 설치가 끝나면 이 스크립트를 다시 실행하세요.'
-    exit 1
+    clt_placeholder=/tmp/.com.apple.dt.CommandLineTools.installondemand.in-progress
+    sudo touch "$clt_placeholder"
+    clt_label=$(/usr/sbin/softwareupdate -l 2>/dev/null |
+        grep -B 1 -E 'Command Line Tools' |
+        awk -F'*' '/^ *\*/ {print $2}' |
+        sed -e 's/^ *Label: //' -e 's/^ *//' |
+        sort -V | tail -n1 || true)
+    if [[ -n $clt_label ]]; then
+        sudo /usr/sbin/softwareupdate -i "$clt_label"
+        sudo /usr/bin/xcode-select --switch /Library/Developer/CommandLineTools
+    fi
+    sudo rm -f "$clt_placeholder"
+    if ! xcode-select -p >/dev/null 2>&1; then
+        xcode-select --install
+        echo 'Command Line Tools 설치가 끝나면 이 스크립트를 다시 실행하세요.'
+        exit 1
+    fi
 fi
 
 # 임시 다운로드는 실패한 경우에도 정리한다. BSD mktemp에는 --suffix가 없다.
 tmp_dir=$(mktemp -d)
-trap 'rm -rf "$tmp_dir"' EXIT
+trap 'rm -rf "$tmp_dir"; [[ -z ${sudo_keepalive_pid:-} ]] || kill "$sudo_keepalive_pid" 2>/dev/null || true' EXIT
 if [[ ! -x $brew_bin ]]; then
     if command -v brew >/dev/null 2>&1; then
         brew_bin=$(command -v brew)

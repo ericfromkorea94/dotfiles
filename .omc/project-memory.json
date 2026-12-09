@@ -1,0 +1,103 @@
+{
+  "version": "1.0.0",
+  "lastScanned": 1796788148069,
+  "projectRoot": "/Users/seungwoo.son/dotfiles",
+  "techStack": {
+    "languages": [],
+    "frameworks": [],
+    "packageManager": null,
+    "runtime": null
+  },
+  "build": {
+    "buildCommand": null,
+    "testCommand": null,
+    "lintCommand": null,
+    "devCommand": null,
+    "scripts": {}
+  },
+  "conventions": {
+    "namingStyle": null,
+    "importStyle": null,
+    "testPattern": null,
+    "fileOrganization": null
+  },
+  "structure": {
+    "isMonorepo": false,
+    "workspaces": [],
+    "mainDirectories": [
+      "tests"
+    ],
+    "gitBranches": {
+      "defaultBranch": "main",
+      "branchingStrategy": null
+    }
+  },
+  "customNotes": [],
+  "directoryMap": {
+    "bash": {
+      "path": "bash",
+      "purpose": null,
+      "fileCount": 3,
+      "lastAccessed": 1796788148065,
+      "keyFiles": []
+    },
+    "git": {
+      "path": "git",
+      "purpose": null,
+      "fileCount": 1,
+      "lastAccessed": 1796788148065,
+      "keyFiles": []
+    },
+    "mac": {
+      "path": "mac",
+      "purpose": null,
+      "fileCount": 4,
+      "lastAccessed": 1796788148065,
+      "keyFiles": [
+        "environment.zsh",
+        "interactive.zsh",
+        "login.zsh",
+        "logout.zsh"
+      ]
+    },
+    "nvim": {
+      "path": "nvim",
+      "purpose": null,
+      "fileCount": 0,
+      "lastAccessed": 1796788148065,
+      "keyFiles": []
+    },
+    "tests": {
+      "path": "tests",
+      "purpose": "Test files",
+      "fileCount": 1,
+      "lastAccessed": 1796788148066,
+      "keyFiles": [
+        "mac-parity.zsh"
+      ]
+    },
+    "tmux": {
+      "path": "tmux",
+      "purpose": null,
+      "fileCount": 1,
+      "lastAccessed": 1796788148066,
+      "keyFiles": []
+    },
+    "vim": {
+      "path": "vim",
+      "purpose": null,
+      "fileCount": 1,
+      "lastAccessed": 1796788148066,
+      "keyFiles": []
+    },
+    "wezterm": {
+      "path": "wezterm",
+      "purpose": null,
+      "fileCount": 1,
+      "lastAccessed": 1796788148066,
+      "keyFiles": []
+    }
+  },
+  "hotPaths": [],
+  "userDirectives": []
+}
