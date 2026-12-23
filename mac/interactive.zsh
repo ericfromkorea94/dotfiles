@@ -19,7 +19,7 @@ if (( $+commands[lesspipe] )); then
 fi
 if [[ $TERM == xterm-color || $TERM == *-256color ]] ||
     { [[ -n ${force_color_prompt-} ]] && tput setaf 1 >/dev/null 2>&1; }; then
-    PROMPT='%B%F{green}%n@%m%f%b:%B%F{blue}%~%f%b%(!.#.$) '
+    PROMPT='%B%F{39}%n@%m%f%b:%B%F{blue}%~%f%b%(!.#.$) '
 else
     PROMPT='%n@%m:%~%(!.#.$) '
 fi
