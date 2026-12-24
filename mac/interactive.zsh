@@ -139,10 +139,11 @@ alias codex2='codex --yolo'
 alias codex3='codex --yolo resume --last'
 
 # "docker son"을 입력하면 dev 컨테이너에 son 사용자로 접속한다. 그 밖의 docker 명령은 그대로 실행한다.
+# docker exec는 TERM을 xterm으로 지정해 프롬프트 색상이 적용되지 않으므로 xterm-256color를 전달한다.
 # alias 이름에는 공백을 넣을 수 없으므로 docker를 함수로 정의한다. 컨테이너와 사용자는 설치 스크립트가 만든다.
 docker() {
     if [[ ${1:-} == son ]]; then
-        command docker exec -it -u son -w /home/son dev bash
+        command docker exec -it -e TERM=xterm-256color -u son -w /home/son dev bash
     else
         command docker "$@"
     fi
