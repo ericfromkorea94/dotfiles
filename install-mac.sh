@@ -14,6 +14,11 @@ python_versions=(3.10 3.12 3.13)
 python_global=3.12
 nvm_version=v0.41.0
 node_version=24
+# Docker로 만들 Linux 컨테이너의 이름과 이미지(install.sh와 동일).
+container_name=dev
+container_image=ubuntu:24.04
+# 컨테이너 안에 만들 사용자. 셸 설정의 docker son 명령도 같은 이름을 사용한다.
+container_user=son
 
 if [[ $(uname -s) != Darwin ]]; then
     echo '이 스크립트는 macOS 전용입니다.' >&2
@@ -161,6 +166,40 @@ done
 "$conda_dir/bin/conda" config --set auto_activate false ||
     "$conda_dir/bin/conda" config --set auto_activate_base false
 
+# Docker Desktop을 Homebrew cask로 설치하고 Linux 컨테이너를 하나 만든다. docker CLI도 Docker Desktop에 포함되어 있다.
+if [[ ! -d /Applications/Docker.app ]]; then
+    brew install --cask docker-desktop
+fi
+# 첫 실행 전에는 docker CLI가 PATH에 연결되어 있지 않을 수 있으므로 앱에 포함된 CLI 경로를 추가한다.
+export PATH="$PATH:/Applications/Docker.app/Contents/Resources/bin"
+if ! docker info >/dev/null 2>&1; then
+    # Docker Desktop 창을 연다. 처음 실행할 때는 창에서 약관 동의 등 초기 설정을 직접 진행해야 한다.
+    open -a Docker
+    echo 'Docker Desktop이 시작될 때까지 기다립니다. 창에 초기 설정이 표시되면 진행하세요. (최대 10분)'
+    for (( wait_count=0; wait_count<600; wait_count++ )); do
+        ! docker info >/dev/null 2>&1 || break
+        sleep 1
+    done
+    if ! docker info >/dev/null 2>&1; then
+        echo 'Docker Desktop이 시작되지 않았습니다. 초기 설정을 마친 뒤 이 스크립트를 다시 실행하세요.' >&2
+        exit 1
+    fi
+fi
+# 같은 이름의 컨테이너가 이미 있으면 건너뛴다. sleep infinity로 컨테이너를 실행 상태로 유지한다.
+if ! docker container inspect "$container_name" >/dev/null 2>&1; then
+    docker run -d --name "$container_name" --hostname "$container_name" \
+        --restart unless-stopped "$container_image" sleep infinity
+fi
+# 컨테이너 안에 사용자를 만들고 암호 없이 sudo를 사용할 수 있게 한다. 다시 실행해도 결과가 같다.
+# 이미지에는 sudo가 없으므로 apt로 설치한다. 컨테이너가 중지되어 있으면 먼저 시작한다.
+docker start "$container_name" >/dev/null
+docker exec -e CONTAINER_USER="$container_user" -e DEBIAN_FRONTEND=noninteractive "$container_name" bash -ec '
+    id "$CONTAINER_USER" >/dev/null 2>&1 || useradd -m -s /bin/bash "$CONTAINER_USER"
+    command -v sudo >/dev/null 2>&1 || { apt-get update && apt-get install -y sudo; }
+    echo "$CONTAINER_USER ALL=(ALL) NOPASSWD:ALL" > "/etc/sudoers.d/$CONTAINER_USER"
+    chmod 440 "/etc/sudoers.d/$CONTAINER_USER"
+'
+
 # 충돌 파일은 번호가 붙은 백업으로 보존한다. 기존 백업을 덮어쓰지 않는다.
 backup_file() {
     # zsh의 path는 PATH와 연결된 예약 배열이므로 변수명으로 사용하지 않는다.
@@ -238,3 +277,4 @@ for (( config_index=1; config_index<=${#startup_files}; config_index++ )); do
 done
 
 echo '설치가 끝났습니다. 새 설정을 적용하려면 exec zsh -l 을 실행하세요.'
+echo '컨테이너 접속: docker son'

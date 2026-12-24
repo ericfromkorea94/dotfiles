@@ -16,6 +16,12 @@ python_global=3.12
 nvm_version=v0.41.0
 node_version=24
 
+# Docker로 만들 Linux 컨테이너의 이름과 이미지.
+container_name=dev
+container_image=ubuntu:24.04
+# 컨테이너 안에 만들 사용자. 셸 설정의 docker son 명령도 같은 이름을 사용한다.
+container_user=son
+
 install_packages() {
     # packages.txt에 적힌 패키지를 설치한다. 목록이 비어 있으면 xargs -r이 apt-get을 실행하지 않는다.
     # Python 빌드에 필요한 라이브러리(libssl-dev 등)도 packages.txt에 포함한다.
@@ -32,8 +38,9 @@ install_packages() {
     fi
 
     # Codex를 공식 설치 스크립트로 ~/.local/bin에 설치한다. npm 없이 실행 파일만 내려받는다. 이미 설치되어 있으면 건너뛴다.
+    # CODEX_NON_INTERACTIVE=1이면 "Start Codex now? [y/N]" 같은 확인 질문을 묻지 않고 기본값 N으로 진행한다.
     if [[ ! -x ~/.local/bin/codex ]]; then
-        curl -fsSL https://chatgpt.com/codex/install.sh | sh
+        curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=1 sh
     fi
    
     # pyenv는 apt 패키지가 없으므로 공식 설치 스크립트로 ~/.pyenv에 설치한다.
@@ -94,7 +101,48 @@ install_packages() {
         "$conda_dir/bin/conda" config --set auto_activate_base false
 }
 
+install_docker() {
+    # Docker Engine을 공식 설치 스크립트로 설치한다. 이미 설치되어 있으면 건너뛴다.
+    # 스크립트가 배포판에 맞는 apt 저장소를 등록하고 docker-ce, compose 플러그인 등을 설치한다.
+    if ! command -v docker >/dev/null 2>&1; then
+        curl -fsSL https://get.docker.com | sudo sh
+    fi
+
+    # sudo 없이 docker 명령을 사용할 수 있도록 현재 사용자를 docker 그룹에 추가한다.
+    # 그룹 변경은 다시 로그인한 뒤에 적용되므로, 이 스크립트 안에서는 sudo docker를 사용한다.
+    sudo usermod -aG docker "$USER"
+
+    # Docker 데몬이 실행 중이 아니면 시작한다. systemd가 없는 환경(WSL 등)에서는 service 명령을 사용한다.
+    if ! sudo docker info >/dev/null 2>&1; then
+        sudo systemctl enable --now docker 2>/dev/null || sudo service docker start
+        # 데몬이 요청을 받을 수 있을 때까지 최대 30초 기다린다.
+        local i
+        for i in {1..30}; do
+            sudo docker info >/dev/null 2>&1 && break
+            sleep 1
+        done
+    fi
+
+    # Linux 컨테이너를 하나 만든다. 같은 이름의 컨테이너가 이미 있으면 건너뛴다.
+    # sleep infinity로 컨테이너를 계속 실행 상태로 유지하고, --restart unless-stopped로 재부팅 후에도 다시 시작한다.
+    if ! sudo docker container inspect "$container_name" >/dev/null 2>&1; then
+        sudo docker run -d --name "$container_name" --hostname "$container_name" \
+            --restart unless-stopped "$container_image" sleep infinity
+    fi
+
+    # 컨테이너 안에 사용자를 만들고 암호 없이 sudo를 사용할 수 있게 한다. 다시 실행해도 결과가 같다.
+    # 이미지에는 sudo가 없으므로 apt로 설치한다. 컨테이너가 중지되어 있으면 먼저 시작한다.
+    sudo docker start "$container_name" >/dev/null
+    sudo docker exec -e CONTAINER_USER="$container_user" -e DEBIAN_FRONTEND=noninteractive "$container_name" bash -ec '
+        id "$CONTAINER_USER" >/dev/null 2>&1 || useradd -m -s /bin/bash "$CONTAINER_USER"
+        command -v sudo >/dev/null 2>&1 || { apt-get update && apt-get install -y sudo; }
+        echo "$CONTAINER_USER ALL=(ALL) NOPASSWD:ALL" > "/etc/sudoers.d/$CONTAINER_USER"
+        chmod 440 "/etc/sudoers.d/$CONTAINER_USER"
+    '
+}
+
 install_packages
+install_docker
 
 # 기존 bash 설정 파일이 있으면 .bak으로 백업한다. stow는 대상 위치에 일반 파일이 있으면 충돌로 처리하기 때문이다.
 # 심볼릭 링크는 이전 실행에서 stow가 만든 것이므로 옮기지 않는다. 다시 실행해도 원본 백업을 덮어쓰지 않는다.
@@ -111,3 +159,4 @@ stow --dir="$repo_dir" --target="$HOME" --restow bash git nvim tmux vim
 # 스크립트는 실행한 셸의 설정을 바꿀 수 없으므로, 새 설정을 적용하는 명령을 안내한다.
 # -l(로그인 셸)은 .profile도 다시 읽고, .profile이 .bashrc를 읽는다.
 echo "설치가 끝났습니다. 새 설정을 적용하려면 exec bash -l 을 실행하세요."
+echo "컨테이너 접속: docker son (sudo 없이 사용하려면 다시 로그인하세요.)"
