@@ -18,9 +18,12 @@ node_version=24
 
 # Docker로 만들 Linux 컨테이너의 이름과 이미지.
 container_name=dev
-container_image=ubuntu:24.04
+# 이미지는 Ubuntu 24.04에 git, curl, wget, sudo, gcc, make, jq, ssh 등이 설치된 Microsoft 개발 컨테이너 이미지다.
+container_image=mcr.microsoft.com/devcontainers/base:ubuntu-24.04
 # 컨테이너 안에 만들 사용자. 셸 설정의 docker son 명령도 같은 이름을 사용한다.
 container_user=son
+# 컨테이너 안에 추가로 설치할 패키지. 이미지에 이미 있는 패키지는 건너뛴다.
+container_packages=(sudo git curl wget ca-certificates vim)
 
 install_packages() {
     # packages.txt에 적힌 패키지를 설치한다. 목록이 비어 있으면 xargs -r이 apt-get을 실행하지 않는다.
@@ -131,18 +134,26 @@ install_docker() {
     fi
 
     # 컨테이너 안에 사용자를 만들고 암호 없이 sudo를 사용할 수 있게 한다. 다시 실행해도 결과가 같다.
-    # 이미지에는 sudo가 없으므로 apt로 설치한다. 컨테이너가 중지되어 있으면 먼저 시작한다.
+    # container_packages 중 설치되지 않은 것이 있을 때만 apt를 실행한다. 컨테이너가 중지되어 있으면 먼저 시작한다.
     sudo docker start "$container_name" >/dev/null
-    sudo docker exec -e CONTAINER_USER="$container_user" -e DEBIAN_FRONTEND=noninteractive "$container_name" bash -ec '
+    sudo docker exec -e CONTAINER_USER="$container_user" -e CONTAINER_PACKAGES="${container_packages[*]}" \
+        -e DEBIAN_FRONTEND=noninteractive "$container_name" bash -ec '
         id "$CONTAINER_USER" >/dev/null 2>&1 || useradd -m -s /bin/bash "$CONTAINER_USER"
-        command -v sudo >/dev/null 2>&1 || { apt-get update && apt-get install -y sudo; }
+        dpkg -s $CONTAINER_PACKAGES >/dev/null 2>&1 || { apt-get update && apt-get install -y $CONTAINER_PACKAGES; }
         echo "$CONTAINER_USER ALL=(ALL) NOPASSWD:ALL" > "/etc/sudoers.d/$CONTAINER_USER"
         chmod 440 "/etc/sudoers.d/$CONTAINER_USER"
     '
 }
 
 install_packages
-install_docker
+# Docker 컨테이너 안에서 실행한 경우에는 Docker를 설치하지 않는다. 컨테이너 안에서는 Docker 데몬을 시작할 수 없다.
+# /.dockerenv는 Docker가 모든 컨테이너에 만드는 파일이다.
+in_container=false
+if [[ -f /.dockerenv ]]; then
+    in_container=true
+else
+    install_docker
+fi
 
 # 기존 bash 설정 파일이 있으면 .bak으로 백업한다. stow는 대상 위치에 일반 파일이 있으면 충돌로 처리하기 때문이다.
 # 심볼릭 링크는 이전 실행에서 stow가 만든 것이므로 옮기지 않는다. 다시 실행해도 원본 백업을 덮어쓰지 않는다.
@@ -159,4 +170,6 @@ stow --dir="$repo_dir" --target="$HOME" --restow bash git nvim tmux vim
 # 스크립트는 실행한 셸의 설정을 바꿀 수 없으므로, 새 설정을 적용하는 명령을 안내한다.
 # -l(로그인 셸)은 .profile도 다시 읽고, .profile이 .bashrc를 읽는다.
 echo "설치가 끝났습니다. 새 설정을 적용하려면 exec bash -l 을 실행하세요."
-echo "컨테이너 접속: docker son (sudo 없이 사용하려면 다시 로그인하세요.)"
+if [[ $in_container == false ]]; then
+    echo "컨테이너 접속: docker son (sudo 없이 사용하려면 다시 로그인하세요.)"
+fi

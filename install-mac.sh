@@ -16,9 +16,12 @@ nvm_version=v0.41.0
 node_version=24
 # Docker로 만들 Linux 컨테이너의 이름과 이미지(install.sh와 동일).
 container_name=dev
-container_image=ubuntu:24.04
+# 이미지는 Ubuntu 24.04에 git, curl, wget, sudo, gcc, make, jq, ssh 등이 설치된 Microsoft 개발 컨테이너 이미지다.
+container_image=mcr.microsoft.com/devcontainers/base:ubuntu-24.04
 # 컨테이너 안에 만들 사용자. 셸 설정의 docker son 명령도 같은 이름을 사용한다.
 container_user=son
+# 컨테이너 안에 추가로 설치할 패키지. 이미지에 이미 있는 패키지는 건너뛴다.
+container_packages=(sudo git curl wget ca-certificates vim)
 
 if [[ $(uname -s) != Darwin ]]; then
     echo '이 스크립트는 macOS 전용입니다.' >&2
@@ -191,11 +194,12 @@ if ! docker container inspect "$container_name" >/dev/null 2>&1; then
         --restart unless-stopped "$container_image" sleep infinity
 fi
 # 컨테이너 안에 사용자를 만들고 암호 없이 sudo를 사용할 수 있게 한다. 다시 실행해도 결과가 같다.
-# 이미지에는 sudo가 없으므로 apt로 설치한다. 컨테이너가 중지되어 있으면 먼저 시작한다.
+# container_packages 중 설치되지 않은 것이 있을 때만 apt를 실행한다. 컨테이너가 중지되어 있으면 먼저 시작한다.
 docker start "$container_name" >/dev/null
-docker exec -e CONTAINER_USER="$container_user" -e DEBIAN_FRONTEND=noninteractive "$container_name" bash -ec '
+docker exec -e CONTAINER_USER="$container_user" -e CONTAINER_PACKAGES="${container_packages[*]}" \
+    -e DEBIAN_FRONTEND=noninteractive "$container_name" bash -ec '
     id "$CONTAINER_USER" >/dev/null 2>&1 || useradd -m -s /bin/bash "$CONTAINER_USER"
-    command -v sudo >/dev/null 2>&1 || { apt-get update && apt-get install -y sudo; }
+    dpkg -s $CONTAINER_PACKAGES >/dev/null 2>&1 || { apt-get update && apt-get install -y $CONTAINER_PACKAGES; }
     echo "$CONTAINER_USER ALL=(ALL) NOPASSWD:ALL" > "/etc/sudoers.d/$CONTAINER_USER"
     chmod 440 "/etc/sudoers.d/$CONTAINER_USER"
 '
